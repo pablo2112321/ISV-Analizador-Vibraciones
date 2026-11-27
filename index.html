@@ -1,0 +1,196 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#080d15">
+    <meta name="description" content="Monitoreo en tiempo real del analizador de vibraciones del torno Skand.">
+    <title>ISV | Monitor de vibraciones</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="./css/styles.css">
+  </head>
+  <body>
+    <div class="app-shell">
+      <header class="topbar">
+        <a class="brand" href="./" aria-label="ISV monitor, inicio">
+          <span class="brand-mark"><i data-lucide="activity"></i></span>
+          <span class="brand-copy">
+            <span class="brand-name">ISV <span class="brand-divider">/</span> MONITOR</span>
+            <span class="brand-caption">INDUSTRIAL SENSING &amp; VIBRATION</span>
+          </span>
+        </a>
+        <div class="topbar-actions">
+          <div class="connection-badge" id="connection-badge" role="status" aria-live="polite">
+            <span class="connection-dot"></span>
+            <span id="connection-label">Conectando</span>
+          </div>
+          <button class="button button-quiet" id="reconnect-button" type="button" aria-label="Reconectar con Firebase">
+            <i data-lucide="refresh-cw"></i>
+            <span>Reconectar</span>
+          </button>
+          <button class="button button-primary" id="export-button" type="button" aria-label="Exportar mediciones a CSV">
+            <i data-lucide="download"></i>
+            <span>Exportar CSV</span>
+          </button>
+        </div>
+      </header>
+
+      <main>
+        <section class="page-heading reveal" aria-labelledby="page-title">
+          <div>
+            <p class="eyebrow"><span class="eyebrow-line"></span> MONITOREO DE CONDICIÓN</p>
+            <h1 id="page-title">Torno Skand <span class="heading-slash">/</span> Motor</h1>
+            <p class="subtitle">Analizador de vibraciones <span class="subtitle-dot"></span> Zona <strong id="zone-value">—</strong></p>
+          </div>
+          <div class="updated-panel">
+            <span class="updated-label">ÚLTIMA MEDICIÓN</span>
+            <span class="updated-time" id="updated-time">Esperando datos</span>
+          </div>
+        </section>
+
+        <section class="metrics-grid" aria-label="Indicadores principales">
+          <article class="metric-card metric-card-featured metric-spotlight reveal">
+            <div class="metric-top">
+              <span class="metric-label">VELOCIDAD RADIAL</span>
+              <span class="metric-icon metric-icon-cyan"><i data-lucide="waves"></i></span>
+            </div>
+            <div class="metric-value-row">
+              <span class="metric-value" id="radial-value">—</span>
+              <span class="metric-unit">mm/s</span>
+            </div>
+            <div class="metric-foot">
+              <span class="metric-indicator" id="validity-indicator"></span>
+              <span id="validity-label">Sin lectura</span>
+              <span class="metric-foot-note">Eje axial <strong id="axis-value">—</strong></span>
+            </div>
+          </article>
+
+          <article class="metric-card reveal">
+            <div class="metric-top">
+              <span class="metric-label">VELOCIDAD POR EJE</span>
+              <span class="metric-icon"><i data-lucide="move-3d"></i></span>
+            </div>
+            <div class="axis-values">
+              <div><span class="axis-tag axis-x">X</span><strong id="vx-value">—</strong><small>mm/s</small></div>
+              <div><span class="axis-tag axis-y">Y</span><strong id="vy-value">—</strong><small>mm/s</small></div>
+              <div><span class="axis-tag axis-z">Z</span><strong id="vz-value">—</strong><small>mm/s</small></div>
+            </div>
+            <div class="metric-foot"><span class="metric-foot-note">Componentes de vibración</span></div>
+          </article>
+
+          <article class="metric-card reveal">
+            <div class="metric-top">
+              <span class="metric-label">FRECUENCIA DOMINANTE</span>
+              <span class="metric-icon"><i data-lucide="audio-lines"></i></span>
+            </div>
+            <div class="metric-value-row">
+              <span class="metric-value" id="frequency-value">—</span>
+              <span class="metric-unit">Hz</span>
+            </div>
+            <div class="metric-foot"><span class="metric-foot-note">Eje axial <strong id="frequency-axis">—</strong></span></div>
+          </article>
+
+          <article class="metric-card reveal">
+            <div class="metric-top">
+              <span class="metric-label">ADQUISICIÓN</span>
+              <span class="metric-icon"><i data-lucide="scan-line"></i></span>
+            </div>
+            <div class="acquisition-values">
+              <div><strong id="sample-rate-value">—</strong><span>Hz · muestreo</span></div>
+              <div><strong id="sample-count-value">—</strong><span>muestras</span></div>
+            </div>
+            <div class="metric-foot"><span class="metric-foot-note">Desbordes <strong id="overflow-value">—</strong></span></div>
+          </article>
+        </section>
+
+        <section class="trend-section reveal" aria-label="Tendencias de vibración">
+          <div class="trend-toolbar">
+            <div>
+              <p class="eyebrow">TELEMETRÍA EN TIEMPO REAL</p>
+              <h2>Tendencias de señal</h2>
+            </div>
+            <div class="range-control" role="group" aria-label="Rango de mediciones del gráfico">
+              <button class="range-button" type="button" data-range="10" aria-pressed="false">10</button>
+              <button class="range-button is-active" type="button" data-range="30" aria-pressed="true">30</button>
+              <button class="range-button" type="button" data-range="all" aria-pressed="false">Todo</button>
+            </div>
+          </div>
+          <div class="charts-grid" aria-label="Gráficos de vibración">
+            <article class="panel chart-panel">
+              <div class="panel-heading">
+                <div>
+                  <p class="eyebrow">HISTÓRICO</p>
+                  <h2>Velocidad de vibración</h2>
+                </div>
+                <span class="panel-unit">mm/s</span>
+              </div>
+              <div class="chart-wrap">
+                <canvas id="velocity-chart" aria-label="Gráfico histórico de velocidad por eje" role="img"></canvas>
+              </div>
+              <div class="chart-legend" role="group" aria-label="Mostrar u ocultar ejes del gráfico de velocidad">
+                <button class="legend-toggle is-visible" type="button" data-axis="0" aria-pressed="true"><i class="legend-dot legend-x"></i>Eje X</button>
+                <button class="legend-toggle is-visible" type="button" data-axis="1" aria-pressed="true"><i class="legend-dot legend-y"></i>Eje Y</button>
+                <button class="legend-toggle is-visible" type="button" data-axis="2" aria-pressed="true"><i class="legend-dot legend-z"></i>Eje Z</button>
+              </div>
+            </article>
+
+            <article class="panel chart-panel">
+              <div class="panel-heading">
+                <div>
+                  <p class="eyebrow">ANÁLISIS ESPECTRAL</p>
+                  <h2>Frecuencia por eje</h2>
+                </div>
+                <span class="panel-unit">Hz</span>
+              </div>
+              <div class="chart-wrap">
+                <canvas id="frequency-chart" aria-label="Gráfico histórico de frecuencia por eje" role="img"></canvas>
+              </div>
+              <div class="chart-legend" role="group" aria-label="Mostrar u ocultar ejes del gráfico de frecuencia">
+                <button class="legend-toggle is-visible" type="button" data-axis="0" aria-pressed="true"><i class="legend-dot legend-x"></i>Eje X</button>
+                <button class="legend-toggle is-visible" type="button" data-axis="1" aria-pressed="true"><i class="legend-dot legend-y"></i>Eje Y</button>
+                <button class="legend-toggle is-visible" type="button" data-axis="2" aria-pressed="true"><i class="legend-dot legend-z"></i>Eje Z</button>
+              </div>
+            </article>
+          </div>
+
+        <section class="panel history-panel reveal" aria-labelledby="history-title">
+          <div class="panel-heading history-heading">
+            <div>
+              <p class="eyebrow">REGISTRO RECIENTE</p>
+              <h2 id="history-title">Últimas mediciones</h2>
+            </div>
+            <span class="history-count" id="history-count">0 registros</span>
+          </div>
+          <div class="table-scroll">
+            <table>
+              <thead>
+                <tr>
+                  <th scope="col">Fecha y hora</th>
+                  <th scope="col">V radial <span>(mm/s)</span></th>
+                  <th scope="col">X <span>(mm/s)</span></th>
+                  <th scope="col">Y <span>(mm/s)</span></th>
+                  <th scope="col">Z <span>(mm/s)</span></th>
+                  <th scope="col">Estado</th>
+                </tr>
+              </thead>
+              <tbody id="history-body">
+                <tr class="empty-row"><td colspan="6">Esperando mediciones del analizador…</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+      </main>
+
+      <footer class="footer">
+        <span><span class="footer-mark"></span> ISV CONDITION MONITORING</span>
+        <span id="source-label">Fuente: Firebase Realtime Database</span>
+      </footer>
+      <div class="toast" id="toast" role="status" aria-live="polite"></div>
+    </div>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
+    <script src="https://unpkg.com/lucide@0.468.0/dist/umd/lucide.min.js"></script>
+    <script type="module" src="./js/app.js"></script>
+  </body>
+</html>
