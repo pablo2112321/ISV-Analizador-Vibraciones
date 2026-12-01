@@ -1,50 +1,79 @@
-# ISV | Monitor de vibraciones
+# ISV · Monitor de vibraciones (versión 2)
 
-Dashboard responsivo de producción para monitorear el analizador del **Torno Skand**. Firebase Realtime Database es la única fuente de datos; no hay modo demo ni valores simulados. Utiliza Firebase JS SDK 11, Chart.js 4 y Lucide desde CDN, sin Node.js, npm o proceso de compilación.
+App web del **Indicador de Severidad Vibratoria (ISV)**. Muestra en vivo la medición del motor del torno SKAND 330×1000T que el ESP32 envía a Firebase Realtime Database.
 
-## Configuración
+## Archivos
 
-1. Confirma la URL `databaseURL` en `js/firebase-config.js`; la configuración incluida apunta a `isv-analizador-de-vibraciones-default-rtdb`.
-2. La aplicación escucha en tiempo real:
-   - `isv/torno_skand_motor/ultima`
-   - `isv/torno_skand_motor/mediciones`
-3. Usa **Reconectar** para volver a abrir las suscripciones de Firebase. El control de rango filtra los puntos visibles (10, 30 o todos), y los botones X/Y/Z muestran u ocultan cada eje en ambos gráficos.
-4. Si el proyecto requiere opciones adicionales del SDK, agrega la configuración web de Firebase (por ejemplo, `apiKey`, `authDomain` y `projectId`) al objeto `firebaseConfig`. La clave web no es un secreto; nunca incluyas credenciales de cuentas de servicio en el frontend.
-5. Si Firebase devuelve `permission_denied`, revisa las reglas de lectura o configura la autenticación adecuada. El dashboard no reemplaza ni simula datos ante un error de permisos.
+```
+index.html              página
+css/styles.css          estilos
+js/firebase-config.js   proyecto Firebase, máquina, línea base y límites ISO
+js/app.js               lógica: Firebase, gráficos, semáforo, tabla, exportación
+```
 
-## Reglas de seguridad
+## Qué muestra
 
-El dashboard solo lee datos y no escribe en la base. Si el dashboard debe ser públicamente accesible sin iniciar sesión, las reglas pueden permitir lectura únicamente del nodo de este equipo y negar escrituras:
+- **Semáforo ISV**: velocidad radial (mm/s), zona ISO 10816-1 Clase I (A, B, C o D), acción recomendada y posición en la escala 0–6 mm/s.
+- **Velocidad por eje**: X, Y y Z con su frecuencia dominante. El eje axial aparece atenuado, porque no se usa para clasificar.
+- **Tendencia vs línea base**: diferencia con la línea base del motor y alerta si sube más de 0,45 mm/s (25 % del límite B/C).
+- **Enlace y adquisición**: cada cuánto llegan datos, frecuencia de muestreo, desbordes y mediciones cargadas.
+- **Gráfico de tendencia** con las zonas ISO de fondo, la línea base y la línea de alerta. Rangos: Sesión, 1 h, 24 h y Todo. Escala ajustada o ISO 0–6 mm/s.
+- **Espectro** de velocidad por bandas de 10 Hz de la última medición, con marcas en 1x, 2x y 3x del giro del motor (24,2 Hz) y en 100 Hz.
+- **Frecuencia dominante** de cada eje en el tiempo.
+- **Tabla** con las últimas 12 mediciones completas.
+- **Exportar CSV**: descarga el historial completo, separado por punto y coma y con coma decimal (Excel en español).
+
+## Por qué ahora es más rápida
+
+1. El ESP32 (programa `ISV_firebase_v2`) publica `/vivo` después de cada bloque, cada ≈ 3 s, en vez de una vez por medición (≈ 15 s).
+2. El ESP32 mantiene abierta la conexión segura con Firebase y envía cada medición en una sola petición.
+3. La app ya no descarga todo el historial cada vez que llega una medición: carga las últimas 500 una vez y después recibe solo las nuevas.
+4. Los gráficos se actualizan sin animaciones y como máximo una vez por cuadro de pantalla.
+
+## Estructura en Realtime Database
+
+```
+isv/torno_skand_motor/
+  vivo        promedio móvil de los últimos 4 bloques (cada ≈ 3 s)
+  ultima      última medición completa
+  espectro    {f0, df, x[99], y[99], z[99]} en mm/s RMS por banda
+  mediciones/<hora en ms>   historial
+```
+
+Cada medición tiene: `t` (hora en ms), `fecha`, `n`, `fs_Hz`, `desbordes`, `vX`, `vY`, `vZ`, `fX`, `fY`, `fZ`, `v_radial`, `zona`, `valida` y `eje_axial`. La app también lee las mediciones antiguas, guardadas con claves automáticas.
+
+## Reglas de Realtime Database
 
 ```json
 {
   "rules": {
     "isv": {
-      "torno_skand_motor": {
-        ".read": true,
-        ".write": false
-      }
+      ".read": "auth != null",
+      ".write": "auth != null"
     }
   }
 }
 ```
 
-La lectura pública hace visible ese historial a cualquier persona. Para telemetría privada, no publiques reglas de lectura abiertas: configura autenticación de Firebase y reglas con `auth != null` (o una autorización más restrictiva) antes del despliegue. No uses reglas abiertas de escritura.
+La app pide correo y contraseña de un usuario de **Authentication → Usuarios**. Conviene crear un usuario distinto al del ESP32 para quienes solo miran los datos.
 
-## Ejecución y despliegue
+## Publicarla
 
-Para desarrollo local, sirve esta carpeta con cualquier servidor estático local; abrir `index.html` directamente puede impedir que el navegador cargue módulos ES o conecte con Firebase. No se requiere compilación.
+La página usa módulos de JavaScript, así que **no funciona abriendo `index.html` con doble clic**. Hay que servirla desde una dirección web:
 
-### GitHub Pages
+- **GitHub Pages** (Settings → Pages → rama `main`, carpeta raíz). En un repositorio privado, GitHub Pages requiere un plan pagado; si no lo tienes, usa Firebase Hosting.
+- **Firebase Hosting**, gratis en el plan Spark.
+- **Para probar en el PC**: la extensión *Live Server* de VS Code, que abre la página en `http://127.0.0.1:5500`.
 
-1. Sube estos archivos a un repositorio.
-2. En **Settings → Pages**, selecciona la rama y la carpeta raíz (`/`) como fuente.
-3. Guarda y espera a que GitHub publique el sitio.
+**Importante para iniciar sesión:** en Firebase, ve a **Authentication → Configuración → Dominios autorizados** y agrega el dominio donde publiques la app (por ejemplo `tu-usuario.github.io`). `localhost` y los dominios de Firebase Hosting ya vienen autorizados. `127.0.0.1` puede que no, y en ese caso también hay que agregarlo.
 
-### Cloudflare Pages
+## Modo demostración
 
-1. Conecta el repositorio en **Workers & Pages → Create → Pages**.
-2. Selecciona **None** como framework preset.
-3. Deja el comando de compilación vacío y define la carpeta raíz del proyecto como directorio de salida.
+Agrega `?demo=1` a la dirección (o usa el botón de la pantalla de acceso) para ver la app con **datos simulados**. Arriba aparece un aviso visible, para no confundirlos con mediciones reales.
 
-Los dos servicios publican los archivos tal cual. La aplicación y sus dependencias CDN requieren conexión a Internet.
+## Ajustes en `js/firebase-config.js`
+
+- `LINEA_BASE_MM_S`: línea base del motor. Hoy es 0,764 mm/s (23-11-2026, lado flecha).
+- `RPM_MOTOR`: 1450 r/min (placa del motor).
+- `HISTORIAL_MAX`: mediciones que se cargan en vivo (500).
+- `MAQUINA_PATH`: debe coincidir con `MAQUINA_ID` del ESP32.
